@@ -4,12 +4,18 @@
 
 using namespace std;
 
-struct oustandingPackets {
+struct outstandingPackets {
     Packet packet;
     int sentTime;
-}
+};
 
 class Sender {
+    private:
+        map<int, outstandingPackets> outstandingPacks;
+
+        Packet getPacket(int sequenceNumber);
+
+
     public:
         int retransmissionTimeout = 5;
 
@@ -19,8 +25,11 @@ class Sender {
         int lastAcked = 0;
 
         Packet createPacket();
+        Packet retransmitPacket(int sequenceNumber, int currentTime);
+
         void receiveAck(int ack);
         bool canSend();
+        
         void trackPacket(const Packet &packet, int currentTime);
         int checkTimeout(int currentTime);
 };

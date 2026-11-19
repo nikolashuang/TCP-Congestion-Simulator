@@ -12,32 +12,49 @@ Packet Sender::createPacket() {
     return packet;
 };
 
+Packet Sender::getPacket(int sequenceNumber) {
+    return outstandingPacks.at(sequenceNumber).packet;
+};
+
+Packet Sender::retransmitPacket(int sequenceNumber, int currentTime) {
+    Packet packet = getPacket(sequenceNumber);
+    trackPacket(packet, currentTime);
+    
+    return packet;
+};
 
 void Sender::receiveAck(int ack) {
     if (ack <= lastAcked || ack > nextSequence) return;
 
     lastAcked = ack;
-}
+
+    auto iter = outstandingPacks.begin();
+
+    while (iter != outstandingPacks.end() && iter->first < ack) {
+        iter = outstandingPacks.erase(iter);
+    };
+};
 
 bool Sender::canSend() {
     return nextSequence - lastAcked < windowSize;
-}
+};
 
 void Sender::trackPacket(const Packet &packet, int currentTime) {
-    outstandingPackets[packet.sequenceNumber] = currentTime;
-}
+    outstandingPacks[packet.sequenceNumber] = {packet, currentTime};
+};
 
 int Sender::checkTimeout(int currentTime) {
-    if (outstandingPackets.empty()) return -1;
+    if (outstandingPacks.empty()) return -1;
 
-    auto oldestAck = outstandingPackets.begin();
+    auto oldestAckPacket = outstandingPacks.begin();
 
-    int sequence = oldestAck->first;
-    int sentTime = oldestAck->second;
+    Packet packet = oldestAckPacket->second.packet;
+    int sentTime = oldestAckPacket->second.sentTime;
+
 
     if (currentTime - sentTime > retransmissionTimeout)
-        return sequence;
+        return packet.sequenceNumber;
 
 
     return -1;
-}
+};
