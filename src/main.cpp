@@ -24,7 +24,8 @@ int main() {
     for (const Packet &packet : inFlight) {
         int ack = receiver.receivePacket(packet);
 
-        cout << "Received Ack: " << ack << endl;
+        cout << "Received Ack: " << ack-1 << endl;
+        cout << "Next Expected Packet: " << ack << endl;
 
         sender.receiveAck(ack);
     }
