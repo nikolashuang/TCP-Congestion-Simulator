@@ -22,3 +22,22 @@ void Sender::receiveAck(int ack) {
 bool Sender::canSend() {
     return nextSequence - lastAcked < windowSize;
 }
+
+void Sender::trackPacket(const Packet &packet, int currentTime) {
+    outstandingPackets[packet.sequenceNumber] = currentTime;
+}
+
+int Sender::checkTimeout(int currentTime) {
+    if (outstandingPackets.empty()) return -1;
+
+    auto oldestAck = outstandingPackets.begin();
+
+    int sequence = oldestAck->first;
+    int sentTime = oldestAck->second;
+
+    if (currentTime - sentTime > retransmissionTimeout)
+        return sequence;
+
+
+    return -1;
+}
