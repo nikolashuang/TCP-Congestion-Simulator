@@ -12,8 +12,11 @@ struct outstandingPackets {
 class Sender {
     private:
         map<int, outstandingPackets> outstandingPacks;
-
         Packet getPacket(int sequenceNumber);
+
+        double congestionWindow = 1.0;
+        double slowStartThreshold = 8.0;
+
 
 
     public:
@@ -29,6 +32,9 @@ class Sender {
 
         void receiveAck(int ack);
         bool canSend();
+        double getCongestionWindow() const {
+            return congestionWindow;
+        }
         
         void trackPacket(const Packet &packet, int currentTime);
         int checkTimeout(int currentTime);

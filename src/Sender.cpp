@@ -1,4 +1,5 @@
 #include "Sender.h"
+#include <algorithm>
 
 
 Packet Sender::createPacket() {
@@ -33,10 +34,16 @@ void Sender::receiveAck(int ack) {
     while (iter != outstandingPacks.end() && iter->first < ack) {
         iter = outstandingPacks.erase(iter);
     };
+
+    if (congestionWindow < slowStartThreshold)
+        congestionWindow += 1.0;
+    else
+        congestionWindow += 1.0 / congestionWindow;
+
 };
 
 bool Sender::canSend() {
-    return nextSequence - lastAcked < windowSize;
+    return nextSequence - lastAcked < min(static_cast<int>(congestionWindow), windowSize);
 };
 
 void Sender::trackPacket(const Packet &packet, int currentTime) {
