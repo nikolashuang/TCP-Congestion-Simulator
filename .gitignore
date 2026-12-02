@@ -1,0 +1,6 @@
+# build outputs
+/simulator
+/simulator.exe
+/tests/run_tests
+/tests/run_tests.exe
+*.o
