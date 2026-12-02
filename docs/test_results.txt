@@ -1,0 +1,144 @@
+$ make test   (g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0)
+[PASS] receiver: in-order delivery
+[PASS] receiver: out-of-order buffering and drain
+[PASS] receiver: duplicate packets
+[PASS] sender: cwnd and receiver window limits
+[PASS] sender: triple duplicate ACK, inflation, deflation
+[PASS] sender: timeout reaction and backoff
+[PASS] normal transmission / slow start doubling
+[PASS] congestion avoidance additive increase
+[PASS] isolated loss: fast retransmit
+[PASS] Karn's algorithm skips ACKs covering retransmissions
+[PASS] fast recovery inflation and deflation
+[PASS] timeout recovery, go-back-N, Karn
+[PASS] consecutive packet loss
+[PASS] out-of-order delivery
+[PASS] AIMD sawtooth at a bottleneck
+[PASS] manual loss injection
+[PASS] RFC 6298 RTO estimator
+[PASS] fixed RTO mode
+[PASS] determinism by seed
+[PASS] 100% loss stops at tick limit
+    300/300 randomised runs completed with correct delivery
+[PASS] randomised invariants (300 runs)
+[PASS] WebAssembly C API (native build)
+
+22 tests, 0 failed; 1319 checks, 0 failed
+
+$ ./simulator slow_start --quiet
+Summary
+  completed            yes at tick 70
+  packets delivered    64 / 64
+  transmissions        64 (0 retransmissions)
+  fast retransmits     0
+  timeouts             0
+  packets dropped      0 (0 queue overflow)
+  duplicate ACKs       0
+  final cwnd/ssthresh  64.00 / 64.00
+  final RTO / SRTT     15 / 10.00 ticks
+  average goodput      0.901 packets/tick
+
+$ ./simulator congestion_avoidance --quiet
+Summary
+  completed            yes at tick 160
+  packets delivered    160 / 160
+  transmissions        160 (0 retransmissions)
+  fast retransmits     0
+  timeouts             0
+  packets dropped      0 (0 queue overflow)
+  duplicate ACKs       0
+  final cwnd/ssthresh  19.26 / 8.00
+  final RTO / SRTT     15 / 10.00 ticks
+  average goodput      0.994 packets/tick
+
+$ ./simulator fast_retransmit --quiet
+Summary
+  completed            yes at tick 100
+  packets delivered    60 / 60
+  transmissions        61 (1 retransmissions)
+  fast retransmits     1
+  timeouts             0
+  packets dropped      1 (0 queue overflow)
+  duplicate ACKs       10
+  final cwnd/ssthresh  9.42 / 5.50
+  final RTO / SRTT     15 / 10.00 ticks
+  average goodput      0.594 packets/tick
+
+$ ./simulator fast_recovery --quiet
+Summary
+  completed            yes at tick 110
+  packets delivered    120 / 120
+  transmissions        121 (1 retransmissions)
+  fast retransmits     1
+  timeouts             0
+  packets dropped      1 (0 queue overflow)
+  duplicate ACKs       31
+  final cwnd/ssthresh  18.77 / 16.00
+  final RTO / SRTT     15 / 10.40 ticks
+  average goodput      1.081 packets/tick
+
+$ ./simulator timeout --quiet
+Summary
+  completed            yes at tick 185
+  packets delivered    50 / 50
+  transmissions        53 (3 retransmissions)
+  fast retransmits     0
+  timeouts             1
+  packets dropped      3 (0 queue overflow)
+  duplicate ACKs       1
+  final cwnd/ssthresh  4.10 / 2.00
+  final RTO / SRTT     15 / 10.00 ticks
+  average goodput      0.269 packets/tick
+
+$ ./simulator consecutive_loss --quiet
+Summary
+  completed            yes at tick 120
+  packets delivered    100 / 100
+  transmissions        102 (2 retransmissions)
+  fast retransmits     2
+  timeouts             0
+  packets dropped      2 (0 queue overflow)
+  duplicate ACKs       42
+  final cwnd/ssthresh  10.60 / 7.75
+  final RTO / SRTT     15 / 10.00 ticks
+  average goodput      0.826 packets/tick
+
+$ ./simulator aimd_sawtooth --quiet
+Summary
+  completed            yes at tick 718
+  packets delivered    600 / 600
+  transmissions        639 (39 retransmissions)
+  fast retransmits     3
+  timeouts             1
+  packets dropped      22 (22 queue overflow)
+  duplicate ACKs       74
+  final cwnd/ssthresh  20.27 / 10.00
+  final RTO / SRTT     21 / 18.52 ticks
+  average goodput      0.834 packets/tick
+
+$ ./simulator random_loss --quiet
+Summary
+  completed            yes at tick 390
+  packets delivered    300 / 300
+  transmissions        305 (5 retransmissions)
+  fast retransmits     5
+  timeouts             0
+  packets dropped      5 (0 queue overflow)
+  duplicate ACKs       48
+  final cwnd/ssthresh  4.63 / 3.00
+  final RTO / SRTT     15 / 10.00 ticks
+  average goodput      0.767 packets/tick
+
+$ ./simulator reordering --quiet
+Summary
+  completed            yes at tick 223
+  packets delivered    120 / 120
+  transmissions        124 (4 retransmissions)
+  fast retransmits     4
+  timeouts             0
+  packets dropped      0 (0 queue overflow)
+  duplicate ACKs       40
+  final cwnd/ssthresh  6.21 / 4.50
+  final RTO / SRTT     16 / 12.61 ticks
+  average goodput      0.536 packets/tick
+

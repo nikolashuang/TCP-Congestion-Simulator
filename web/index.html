@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TCP Congestion Control Simulator</title>
+  <meta name="description" content="Interactive TCP Reno congestion control simulator: a C++ engine compiled to WebAssembly, visualizing Slow Start, Congestion Avoidance, Fast Retransmit, Fast Recovery and timeouts.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>TCP Congestion Control Simulator</h1>
+      <p class="tagline">TCP Reno running in a C++ engine compiled to WebAssembly. Every packet, ACK and metric on this page comes from the engine.</p>
+    </div>
+    <div class="topbar-right">
+      <span id="engine-badge" class="badge">Loading engine...</span>
+      <a class="link" href="#learn">Learn TCP</a>
+    </div>
+  </header>
+
+  <div id="engine-error" class="error-banner" hidden></div>
+
+  <main class="layout">
+    <!-- Controls -->
+    <aside class="panel controls" aria-label="Simulation controls">
+      <h2>Scenario</h2>
+      <select id="scenario"></select>
+      <p id="scenario-desc" class="muted small"></p>
+
+      <div class="buttons">
+        <button id="btn-play" class="primary">Start</button>
+        <button id="btn-step" title="Advance one simulation tick">Step</button>
+        <button id="btn-reset">Reset</button>
+      </div>
+      <div class="buttons">
+        <button id="btn-inject" class="danger" title="The next packet to leave the sender is lost on the link">Inject loss</button>
+        <button id="btn-end" title="Run the remaining ticks instantly">Run to end</button>
+      </div>
+
+      <label class="field">
+        <span>Playback speed <output id="speed-out">8</output> ticks/s</span>
+        <input id="speed" type="range" min="1" max="60" value="8">
+      </label>
+      <label class="check"><input id="pause-on-event" type="checkbox" checked> Pause on loss &amp; recovery events</label>
+
+      <h2>Parameters</h2>
+      <p class="muted small">Changing a value resets the run.</p>
+      <div class="params">
+        <label class="field"><span>Total packets</span><input data-key="totalPackets" type="number" min="1" max="5000" step="1"></label>
+        <label class="field"><span>Packet loss %</span><input data-key="lossPercent" type="number" min="0" max="100" step="0.5"></label>
+        <label class="field"><span>Latency (ticks, one way)</span><input data-key="latency" type="number" min="1" max="100" step="1"></label>
+        <label class="field"><span>Initial cwnd</span><input data-key="initialCwnd" type="number" min="1" max="256" step="1"></label>
+        <label class="field"><span>Initial ssthresh</span><input data-key="initialSsthresh" type="number" min="2" max="1024" step="1"></label>
+        <label class="field"><span>Window limit (rwnd)</span><input data-key="windowSize" type="number" min="1" max="1024" step="1"></label>
+        <label class="field"><span>Initial RTO (ticks)</span><input data-key="initialRto" type="number" min="1" max="1000" step="1"></label>
+        <label class="check"><input data-key="adaptiveRto" type="checkbox"> Adaptive RTO (RFC 6298)</label>
+      </div>
+      <details class="advanced">
+        <summary>Network path</summary>
+        <div class="params">
+          <label class="field"><span>Bottleneck (pkts/tick, 0 = none)</span><input data-key="bandwidth" type="number" min="0" max="100" step="1"></label>
+          <label class="field"><span>Queue capacity (0 = unlimited)</span><input data-key="queueCapacity" type="number" min="0" max="1000" step="1"></label>
+          <label class="field"><span>Jitter (ticks, reordering)</span><input data-key="jitter" type="number" min="0" max="50" step="1"></label>
+          <label class="field"><span>Random seed</span><input data-key="seed" type="number" min="0" max="4294967295" step="1"></label>
+        </div>
+      </details>
+      <p id="drops-note" class="muted small"></p>
+    </aside>
+
+    <div class="content">
+    <!-- Visualization + explanation -->
+    <section class="panel viz" aria-label="Network visualization">
+      <div class="panel-head">
+        <h2>Network</h2>
+        <div class="legend">
+          <span><i class="sw blue"></i>Data</span>
+          <span><i class="sw orange"></i>Retransmission</span>
+          <span><i class="sw green"></i>ACK</span>
+          <span><i class="sw red"></i>Dropped</span>
+        </div>
+      </div>
+      <canvas id="network" aria-label="Animated packets between sender and receiver"></canvas>
+      <div class="explain" id="explain" aria-live="polite">
+        <div class="explain-title" id="explain-title">Ready</div>
+        <div class="explain-engine" id="explain-engine">Pick a scenario and press Start, or use Step to advance one tick at a time.</div>
+        <div class="explain-body" id="explain-body"></div>
+      </div>
+    </section>
+
+    <!-- Metrics -->
+    <section class="panel metrics" aria-label="Live metrics">
+      <div class="panel-head"><h2>Live metrics</h2><span class="muted small" id="tick-label">tick 0</span></div>
+      <div class="metric-grid" id="metric-grid"></div>
+    </section>
+
+    <!-- Charts -->
+    <section class="panel chart-panel wide" aria-label="Congestion window chart">
+      <div class="panel-head">
+        <h2>Congestion window &amp; slow start threshold</h2>
+        <div class="legend">
+          <span><i class="sw blue"></i>cwnd</span>
+          <span><i class="sw violet dashed"></i>ssthresh</span>
+          <span><i class="sw slate"></i>effective window</span>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-cwnd"></canvas></div>
+      <p class="muted small">Markers show the events that changed the window: <b class="t-orange">FR</b> fast retransmit, <b class="t-red">RTO</b> timeout, <b class="t-green">CA</b> entering congestion avoidance. Hover for details.</p>
+    </section>
+
+    <section class="panel chart-panel" aria-label="Throughput chart">
+      <div class="panel-head">
+        <h2>Throughput</h2>
+        <div class="legend"><span><i class="sw teal"></i>in-order delivery, pkts/tick (20-tick avg)</span></div>
+      </div>
+      <div class="chart-wrap short"><canvas id="chart-throughput"></canvas></div>
+    </section>
+
+    <section class="panel chart-panel" aria-label="Sequence and loss chart">
+      <div class="panel-head">
+        <h2>Packets, losses &amp; retransmissions</h2>
+        <div class="legend">
+          <span><i class="sw blue dot"></i>sent</span>
+          <span><i class="sw orange dot"></i>retransmitted</span>
+          <span><i class="sw red dot"></i>lost</span>
+          <span><i class="sw green"></i>cumulative ACK</span>
+        </div>
+      </div>
+      <div class="chart-wrap short"><canvas id="chart-seq"></canvas></div>
+    </section>
+
+    <!-- Event log -->
+    <section class="panel log-panel wide" aria-label="Event log">
+      <div class="panel-head">
+        <h2>Event log</h2>
+        <div class="filters" id="log-filters">
+          <label><input type="checkbox" data-cat="data" checked> Data</label>
+          <label><input type="checkbox" data-cat="ack" checked> ACKs</label>
+          <label><input type="checkbox" data-cat="loss" checked> Loss &amp; recovery</label>
+          <label><input type="checkbox" data-cat="cc" checked> Congestion control</label>
+          <label><input type="checkbox" data-cat="minor"> Per-ACK cwnd &amp; RTT updates</label>
+        </div>
+      </div>
+      <div class="log" id="log" role="log"></div>
+      <p class="muted small" id="log-count"></p>
+    </section>
+
+    <!-- Education -->
+    <section class="panel learn wide" id="learn" aria-label="Learn TCP congestion control">
+      <div class="panel-head"><h2>How TCP congestion control works</h2></div>
+      <div class="learn-grid" id="learn-grid"></div>
+    </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>C++17 engine &middot; Emscripten / WebAssembly &middot; vanilla JavaScript &amp; Canvas, no dependencies</span>
+    <span class="muted">Simplified, packet-based model of TCP Reno. See the README for what is simplified.</span>
+  </footer>
+
+  <script src="sim.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

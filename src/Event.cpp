@@ -1,5 +1,7 @@
 #include "Event.h"
 
+using namespace std;
+
 const char *eventTypeName(EventType type) {
     switch (type) {
         case EventType::PacketSent: return "PACKET_SENT";
@@ -18,5 +20,6 @@ const char *eventTypeName(EventType type) {
         case EventType::RttSample: return "RTT_SAMPLE";
         case EventType::TransferComplete: return "TRANSFER_COMPLETE";
     }
+
     return "UNKNOWN";
-}
+};

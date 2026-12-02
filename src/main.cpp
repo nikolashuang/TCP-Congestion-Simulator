@@ -16,10 +16,12 @@
 #include "Simulation.h"
 #include "Scenarios.h"
 
+using namespace std;
+
 namespace {
 
 void usage() {
-    std::cout <<
+    cout <<
         "Usage: simulator [scenario] [options]\n"
         "  --list               list built-in scenarios\n"
         "  --packets N          total packets to send\n"
@@ -36,7 +38,7 @@ void usage() {
         "  --drop SEQ           drop SEQ on its first transmission (repeatable)\n"
         "  --seed N             RNG seed\n"
         "  --verbose | --quiet  event log detail\n";
-}
+};
 
 bool isPerPacketNoise(const Event &e) {
     switch (e.type) {
@@ -51,84 +53,96 @@ bool isPerPacketNoise(const Event &e) {
         default:
             return false;
     }
-}
+};
 
 } // namespace
 
 int main(int argc, char **argv) {
     SimulationConfig config;
-    std::string title = "Custom run";
+    string title = "Custom run";
     bool verbose = false, quiet = false;
 
     int i = 1;
+
     if (i < argc && argv[i][0] != '-') {
         const Scenario *s = findScenario(argv[i]);
+
         if (!s) {
-            std::cerr << "Unknown scenario '" << argv[i] << "'. Use --list.\n";
+            cerr << "Unknown scenario '" << argv[i] << "'. Use --list.\n";
+
             return 1;
-        }
+        };
+
         config = s->config;
         title = s->name + " - " + s->description;
         i++;
-    }
+    };
 
     for (; i < argc; i++) {
-        std::string a = argv[i];
+        string a = argv[i];
         auto next = [&]() -> const char * {
-            if (i + 1 >= argc) { std::cerr << "Missing value for " << a << "\n"; std::exit(1); }
+            if (i + 1 >= argc) { cerr << "Missing value for " << a << "\n"; exit(1); }
             return argv[++i];
         };
+
         if (a == "--list") {
-            for (const Scenario &s : allScenarios()) std::cout << s.id << "\t" << s.name << "\n";
+            for (const Scenario &s : allScenarios()) cout << s.id << "\t" << s.name << "\n";
+
             return 0;
         } else if (a == "--help" || a == "-h") { usage(); return 0; }
-        else if (a == "--packets") config.sender.totalPackets = std::atoi(next());
-        else if (a == "--loss") config.network.lossProbability = std::atof(next());
-        else if (a == "--latency") config.network.latency = std::atoi(next());
-        else if (a == "--jitter") config.network.jitter = std::atoi(next());
-        else if (a == "--bandwidth") config.network.bandwidth = std::atoi(next());
-        else if (a == "--queue") config.network.queueCapacity = std::atoi(next());
-        else if (a == "--cwnd") config.sender.initialCwnd = std::atof(next());
-        else if (a == "--ssthresh") config.sender.initialSsthresh = std::atof(next());
-        else if (a == "--window") config.sender.windowSize = std::atoi(next());
-        else if (a == "--rto") config.sender.initialRto = std::atoi(next());
+        else if (a == "--packets") config.sender.totalPackets = atoi(next());
+        else if (a == "--loss") config.network.lossProbability = atof(next());
+        else if (a == "--latency") config.network.latency = atoi(next());
+        else if (a == "--jitter") config.network.jitter = atoi(next());
+        else if (a == "--bandwidth") config.network.bandwidth = atoi(next());
+        else if (a == "--queue") config.network.queueCapacity = atoi(next());
+        else if (a == "--cwnd") config.sender.initialCwnd = atof(next());
+        else if (a == "--ssthresh") config.sender.initialSsthresh = atof(next());
+        else if (a == "--window") config.sender.windowSize = atoi(next());
+        else if (a == "--rto") config.sender.initialRto = atoi(next());
         else if (a == "--fixed-rto") config.sender.adaptiveRto = false;
-        else if (a == "--drop") config.network.scriptedDrops.insert(std::atoi(next()));
-        else if (a == "--seed") config.network.seed = static_cast<unsigned>(std::strtoul(next(), nullptr, 10));
+        else if (a == "--drop") config.network.scriptedDrops.insert(atoi(next()));
+        else if (a == "--seed") config.network.seed = static_cast<unsigned>(strtoul(next(), nullptr, 10));
         else if (a == "--verbose") verbose = true;
         else if (a == "--quiet") quiet = true;
-        else { std::cerr << "Unknown option " << a << "\n"; usage(); return 1; }
-    }
+        else { cerr << "Unknown option " << a << "\n"; usage(); return 1; }
+    };
 
     Simulation sim(config);
+
     sim.run();
 
     if (!quiet) {
-        std::cout << title << "\n\n";
+        cout << title << "\n\n";
+
         for (const Event &e : sim.getEvents()) {
             if (!verbose && isPerPacketNoise(e)) continue;
-            std::printf("[t=%5d] %-21s %s\n", e.tick, eventTypeName(e.type), e.message.c_str());
-        }
-        std::cout << "\n";
-    }
+
+            printf("[t=%5d] %-21s %s\n", e.tick, eventTypeName(e.type), e.message.c_str());
+        };
+
+        cout << "\n";
+    };
 
     const Sender &s = sim.getSender();
     const Receiver &r = sim.getReceiver();
     const Network &n = sim.getNetwork();
-    std::printf("Summary\n");
-    std::printf("  completed            %s at tick %d\n", sim.isComplete() ? "yes" : "NO (tick limit)",
+
+    printf("Summary\n");
+    printf("  completed            %s at tick %d\n", sim.isComplete() ? "yes" : "NO (tick limit)",
                 sim.currentTick() - 1);
-    std::printf("  packets delivered    %d / %d\n", r.deliveredCount, config.sender.totalPackets);
-    std::printf("  transmissions        %d (%d retransmissions)\n", s.packetsSent, s.retransmissions);
-    std::printf("  fast retransmits     %d\n", s.fastRetransmits);
-    std::printf("  timeouts             %d\n", s.timeouts);
-    std::printf("  packets dropped      %d (%d queue overflow)\n", n.droppedPackets, n.queueDrops);
-    std::printf("  duplicate ACKs       %d\n", s.duplicateAcksReceived);
-    std::printf("  final cwnd/ssthresh  %.2f / %.2f\n", s.getCongestionWindow(), s.getSlowStartThreshold());
-    std::printf("  final RTO / SRTT     %d / %.2f ticks\n", s.retransmissionTimeout, s.getSmoothedRtt());
+    printf("  packets delivered    %d / %d\n", r.deliveredCount, config.sender.totalPackets);
+    printf("  transmissions        %d (%d retransmissions)\n", s.packetsSent, s.retransmissions);
+    printf("  fast retransmits     %d\n", s.fastRetransmits);
+    printf("  timeouts             %d\n", s.timeouts);
+    printf("  packets dropped      %d (%d queue overflow)\n", n.droppedPackets, n.queueDrops);
+    printf("  duplicate ACKs       %d\n", s.duplicateAcksReceived);
+    printf("  final cwnd/ssthresh  %.2f / %.2f\n", s.getCongestionWindow(), s.getSlowStartThreshold());
+    printf("  final RTO / SRTT     %d / %.2f ticks\n", s.retransmissionTimeout, s.getSmoothedRtt());
+
     if (sim.currentTick() > 0)
-        std::printf("  average goodput      %.3f packets/tick\n",
+        printf("  average goodput      %.3f packets/tick\n",
                     static_cast<double>(r.deliveredCount) / sim.currentTick());
 
     return sim.isComplete() ? 0 : 2;
-}
+};

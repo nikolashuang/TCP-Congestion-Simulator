@@ -20,22 +20,26 @@
 #define API extern "C"
 #endif
 
+using namespace std;
+
 namespace {
 
 Simulation &sim() {
     static Simulation instance;
+
     return instance;
-}
+};
 
 SimulationConfig &currentConfig() {
     static SimulationConfig config = findScenario("slow_start")->config;
+
     return config;
-}
+};
 
 // Minimal JSON writer: enough for flat objects/arrays of numbers and strings.
 class Json {
     public:
-        std::string out;
+        string out;
         bool needComma = false;
 
         void sep() { if (needComma) out += ','; needComma = false; }
@@ -47,15 +51,16 @@ class Json {
         void num(double v) {
             sep();
             char buf[40];
-            std::snprintf(buf, sizeof(buf), "%.6g", v);
+            snprintf(buf, sizeof(buf), "%.6g", v);
             out += buf;
             needComma = true;
         }
-        void integer(long long v) { sep(); out += std::to_string(v); needComma = true; }
+        void integer(long long v) { sep(); out += to_string(v); needComma = true; }
         void boolean(bool v) { sep(); out += v ? "true" : "false"; needComma = true; }
-        void str(const std::string &s) {
+        void str(const string &s) {
             sep();
             out += '"';
+
             for (char c : s) {
                 switch (c) {
                     case '"': out += "\\\""; break;
@@ -65,20 +70,21 @@ class Json {
                     default:
                         if (static_cast<unsigned char>(c) < 0x20) {
                             char buf[8];
-                            std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+                            snprintf(buf, sizeof(buf), "\\u%04x", c);
                             out += buf;
                         } else {
                             out += c;
-                        }
+                        };
                 }
-            }
+            };
+
             out += '"';
             needComma = true;
         }
         void kNum(const char *k, double v) { key(k); num(v); }
         void kInt(const char *k, long long v) { key(k); integer(v); }
         void kBool(const char *k, bool v) { key(k); boolean(v); }
-        void kStr(const char *k, const std::string &v) { key(k); str(v); }
+        void kStr(const char *k, const string &v) { key(k); str(v); }
 };
 
 void writeConfig(Json &j, const SimulationConfig &c) {
@@ -99,10 +105,11 @@ void writeConfig(Json &j, const SimulationConfig &c) {
     j.kInt("seed", c.network.seed);
     j.key("scriptedDrops");
     j.beginArr();
+
     for (int s : c.network.scriptedDrops) j.integer(s);
     j.endArr();
     j.endObj();
-}
+};
 
 } // namespace
 
@@ -110,6 +117,7 @@ API void sim_set_config(int totalPackets, double lossProbability, int latency, i
                         int queueCapacity, double initialCwnd, double initialSsthresh, int windowSize,
                         int initialRto, int adaptiveRto, unsigned int seed) {
     SimulationConfig c = currentConfig();
+
     c.sender.totalPackets = totalPackets > 0 ? totalPackets : 1;
     c.network.lossProbability = lossProbability < 0 ? 0 : (lossProbability > 1 ? 1 : lossProbability);
     c.network.latency = latency > 0 ? latency : 1;
@@ -122,29 +130,41 @@ API void sim_set_config(int totalPackets, double lossProbability, int latency, i
     c.sender.initialRto = initialRto > 0 ? initialRto : 1;
     c.sender.adaptiveRto = adaptiveRto != 0;
     c.network.seed = seed;
-    c.network.scriptedDrops.clear();
+    // Scripted drops from a loaded scenario are kept so its parameters can
+    // be tweaked; sim_clear_scripted_drops() removes them.
     currentConfig() = c;
     sim().reset(c);
 }
 
+API void sim_clear_scripted_drops() {
+    currentConfig().network.scriptedDrops.clear();
+    sim().reset(currentConfig());
+};
+
 API int sim_load_scenario(const char *id) {
     const Scenario *s = findScenario(id ? id : "");
+
     if (!s) return 0;
+
     currentConfig() = s->config;
     sim().reset(s->config);
+
     return 1;
-}
+};
 
 API void sim_reset() { sim().reset(currentConfig()); }
 
 API int sim_step(int count) {
     int done = 0;
+
     for (int i = 0; i < count; i++) {
         if (!sim().step()) break;
+
         done++;
-    }
+    };
+
     return done;
-}
+};
 
 API int sim_is_complete() { return sim().isComplete() ? 1 : 0; }
 
@@ -155,12 +175,17 @@ API void sim_inject_loss() { sim().injectLoss(); }
 API int sim_event_count() { return static_cast<int>(sim().getEvents().size()); }
 
 API const char *sim_events_json(int fromIndex) {
-    static std::string buffer;
+    static string buffer;
+
     Json j;
+
     j.beginArr();
+
     const auto &events = sim().getEvents();
+
     for (size_t i = fromIndex > 0 ? static_cast<size_t>(fromIndex) : 0; i < events.size(); i++) {
         const Event &e = events[i];
+
         j.beginObj();
         j.kInt("i", static_cast<long long>(i));
         j.kInt("tick", e.tick);
@@ -171,20 +196,24 @@ API const char *sim_events_json(int fromIndex) {
         j.kBool("major", e.major);
         j.kStr("message", e.message);
         j.endObj();
-    }
+    };
+
     j.endArr();
-    buffer = std::move(j.out);
+    buffer = move(j.out);
+
     return buffer.c_str();
-}
+};
 
 API const char *sim_state_json() {
-    static std::string buffer;
+    static string buffer;
+
     const Simulation &s = sim();
     const Sender &snd = s.getSender();
     const Receiver &rcv = s.getReceiver();
     const Network &net = s.getNetwork();
 
     Json j;
+
     j.beginObj();
     j.kInt("tick", s.currentTick());
     j.kBool("complete", s.isComplete());
@@ -219,13 +248,15 @@ API const char *sim_state_json() {
     j.kInt("duplicateAcksTotal", snd.duplicateAcksReceived);
     j.key("outstandingPackets");
     j.beginArr();
+
     for (const auto &kv : snd.outstanding()) {
         j.beginObj();
         j.kInt("seq", kv.first);
         j.kInt("sentTime", kv.second.sentTime);
         j.kBool("retx", kv.second.retransmitted);
         j.endObj();
-    }
+    };
+
     j.endArr();
     j.endObj();
 
@@ -236,6 +267,7 @@ API const char *sim_state_json() {
     j.kInt("duplicates", rcv.duplicateCount);
     j.key("buffer");
     j.beginArr();
+
     for (const auto &kv : rcv.buffer) j.integer(kv.first);
     j.endArr();
     j.endObj();
@@ -248,15 +280,18 @@ API const char *sim_state_json() {
     j.kInt("pendingInjectedLosses", net.pendingInjectedLosses());
     j.key("queue");
     j.beginArr();
+
     for (const Packet &p : net.queued()) {
         j.beginObj();
         j.kInt("seq", p.sequenceNumber);
         j.kBool("retx", p.isRetransmission);
         j.endObj();
-    }
+    };
+
     j.endArr();
     j.key("packets");
     j.beginArr();
+
     for (const WirePacket &wp : net.packetsInFlight()) {
         j.beginObj();
         j.kInt("seq", wp.packet.sequenceNumber);
@@ -266,10 +301,12 @@ API const char *sim_state_json() {
         j.kBool("dropped", wp.dropped);
         j.kInt("dropTick", wp.dropTick);
         j.endObj();
-    }
+    };
+
     j.endArr();
     j.key("acks");
     j.beginArr();
+
     for (const WireAck &wa : net.acksInFlight()) {
         j.beginObj();
         j.kInt("ack", wa.ack.ackNumber);
@@ -277,27 +314,69 @@ API const char *sim_state_json() {
         j.kInt("depart", wa.departTick);
         j.kInt("arrive", wa.arriveTick);
         j.endObj();
-    }
+    };
+
     j.endArr();
     j.endObj();
 
     j.endObj();
-    buffer = std::move(j.out);
+    buffer = move(j.out);
+
     return buffer.c_str();
-}
+};
+
+// Per-tick samples recorded by the engine, starting at `fromTick`.
+API const char *sim_history_json(int fromTick) {
+    static string buffer;
+
+    Json j;
+
+    j.beginArr();
+
+    const auto &history = sim().getHistory();
+
+    for (size_t i = fromTick > 0 ? static_cast<size_t>(fromTick) : 0; i < history.size(); i++) {
+        const Sample &h = history[i];
+
+        j.beginArr();
+        j.integer(h.tick);
+        j.num(h.cwnd);
+        j.num(h.ssthresh);
+        j.integer(h.effectiveWindow);
+        j.integer(h.flight);
+        j.num(h.throughput);
+        j.integer(h.rto);
+        j.integer(h.lastAcked);
+        j.integer(h.delivered);
+        j.integer(h.queueLength);
+        j.integer(static_cast<int>(h.state));
+        j.endArr();
+    };
+
+    j.endArr();
+    buffer = move(j.out);
+
+    return buffer.c_str();
+};
 
 API const char *sim_config_json() {
-    static std::string buffer;
+    static string buffer;
+
     Json j;
+
     writeConfig(j, currentConfig());
-    buffer = std::move(j.out);
+    buffer = move(j.out);
+
     return buffer.c_str();
-}
+};
 
 API const char *sim_scenarios_json() {
-    static std::string buffer;
+    static string buffer;
+
     Json j;
+
     j.beginArr();
+
     for (const Scenario &s : allScenarios()) {
         j.beginObj();
         j.kStr("id", s.id);
@@ -306,8 +385,10 @@ API const char *sim_scenarios_json() {
         j.key("config");
         writeConfig(j, s.config);
         j.endObj();
-    }
+    };
+
     j.endArr();
-    buffer = std::move(j.out);
+    buffer = move(j.out);
+
     return buffer.c_str();
-}
+};

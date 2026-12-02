@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+using namespace std;
+
 struct SimulationConfig {
     SenderConfig sender;
     NetworkConfig network;
@@ -23,6 +25,9 @@ struct Sample {
     int flight = 0;
     double throughput = 0;       // packets delivered in order per tick (moving average)
     int rto = 0;
+    int lastAcked = 0;           // sender's cumulative ACK point
+    int delivered = 0;           // packets delivered in order at the receiver
+    int queueLength = 0;         // packets waiting in the bottleneck queue
     CongestionState state = CongestionState::SlowStart;
 };
 
@@ -35,9 +40,9 @@ class Simulation {
         Sender sender;
         Receiver receiver;
         Network network;
-        std::vector<Event> events;
-        std::vector<Sample> history;
-        std::deque<int> deliveredPerTick;
+        vector<Event> events;
+        vector<Sample> history;
+        deque<int> deliveredPerTick;
         int tick = 0;
         bool completeEventEmitted = false;
 
@@ -64,6 +69,6 @@ class Simulation {
         const Sender &getSender() const { return sender; }
         const Receiver &getReceiver() const { return receiver; }
         const Network &getNetwork() const { return network; }
-        const std::vector<Event> &getEvents() const { return events; }
-        const std::vector<Sample> &getHistory() const { return history; }
+        const vector<Event> &getEvents() const { return events; }
+        const vector<Sample> &getHistory() const { return history; }
 };

@@ -1,9 +1,12 @@
 #include "Scenarios.h"
 
+using namespace std;
+
 namespace {
 
 SimulationConfig base() {
     SimulationConfig c;
+
     c.sender.totalPackets = 100;
     c.sender.initialCwnd = 1;
     c.sender.initialSsthresh = 32;
@@ -18,11 +21,12 @@ SimulationConfig base() {
     c.network.bandwidth = 0;
     c.network.queueCapacity = 0;
     c.network.seed = 42;
-    return c;
-}
 
-std::vector<Scenario> build() {
-    std::vector<Scenario> list;
+    return c;
+};
+
+vector<Scenario> build() {
+    vector<Scenario> list;
 
     {
         Scenario s{"slow_start", "Slow Start",
@@ -119,18 +123,21 @@ std::vector<Scenario> build() {
         s.config.network.seed = 3;
         list.push_back(s);
     }
+
     return list;
-}
+};
 
 } // namespace
 
-const std::vector<Scenario> &allScenarios() {
-    static const std::vector<Scenario> scenarios = build();
-    return scenarios;
-}
+const vector<Scenario> &allScenarios() {
+    static const vector<Scenario> scenarios = build();
 
-const Scenario *findScenario(const std::string &id) {
+    return scenarios;
+};
+
+const Scenario *findScenario(const string &id) {
     for (const Scenario &s : allScenarios())
         if (s.id == id) return &s;
+
     return nullptr;
-}
+};

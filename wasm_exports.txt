@@ -1,0 +1,1 @@
+["_sim_set_config","_sim_clear_scripted_drops","_sim_load_scenario","_sim_reset","_sim_step","_sim_is_complete","_sim_is_finished","_sim_inject_loss","_sim_event_count","_sim_events_json","_sim_state_json","_sim_history_json","_sim_config_json","_sim_scenarios_json"]

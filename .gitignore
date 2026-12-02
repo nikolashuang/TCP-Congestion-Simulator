@@ -4,3 +4,5 @@
 /tests/run_tests
 /tests/run_tests.exe
 *.o
+/tools/native_bridge
+/tools/native_bridge.exe

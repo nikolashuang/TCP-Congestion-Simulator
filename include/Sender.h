@@ -4,8 +4,10 @@
 #include <map>
 #include <vector>
 
+using namespace std;
+
 // Bookkeeping for a packet that has been sent but not yet cumulatively ACKed.
-struct OutstandingPacket {
+struct outstandingPackets {
     Packet packet;
     int sentTime = 0;           // tick of the most recent (re)transmission
     bool retransmitted = false; // Karn's algorithm: never take RTT samples from these
@@ -35,7 +37,7 @@ struct SenderConfig {
 // and an RFC 6298-style retransmission timer.
 class Sender {
     private:
-        std::map<int, OutstandingPacket> outstandingPacks;
+        map<int, outstandingPackets> outstandingPacks;
         Packet getPacket(int sequenceNumber);
 
         double congestionWindow = 1.0;
@@ -66,12 +68,12 @@ class Sender {
         bool timerRunning = false;
         int timerStart = 0;
 
-        std::vector<Event> *events = nullptr;
+        vector<Event> *events = nullptr;
         int currentTick = 0;
 
-        void emit(EventType type, int seq, double before, double after, bool major, const std::string &msg);
-        void setCwnd(double value, bool major, const std::string &reason);
-        void setState(CongestionState next, const std::string &reason);
+        void emit(EventType type, int seq, double before, double after, bool major, const string &msg);
+        void setCwnd(double value, bool major, const string &reason);
+        void setState(CongestionState next, const string &reason);
         void updateRto(int sample);
         void restartTimer(int now);
         double lossWindowBase() const;
@@ -96,7 +98,7 @@ class Sender {
         Sender();
         explicit Sender(const SenderConfig &cfg);
         void reset(const SenderConfig &cfg);
-        void setEventSink(std::vector<Event> *sink) { events = sink; }
+        void setEventSink(vector<Event> *sink) { events = sink; }
 
         Packet createPacket();
         Packet retransmitPacket(int sequenceNumber, int currentTime);
@@ -134,5 +136,5 @@ class Sender {
         bool timerIsRunning() const { return timerRunning; }
         int timerExpiresAt() const { return timerStart + retransmissionTimeout; }
         bool inGoBack() const { return retransmitNext < goBackEnd; }
-        const std::map<int, OutstandingPacket> &outstanding() const { return outstandingPacks; }
+        const map<int, outstandingPackets> &outstanding() const { return outstandingPacks; }
 };
